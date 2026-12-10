@@ -1655,7 +1655,8 @@ $('#leadForm').addEventListener('submit',function(e){
   }
   if(LEAD_ENDPOINT){
     var btn=$('button[type=submit]',f);btn.textContent='Отправляем…';btn.disabled=true;
-    fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)})
+    var ctl=window.AbortController?new AbortController():null;if(ctl)setTimeout(function(){ctl.abort()},40000);
+    fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload),signal:ctl?ctl.signal:undefined})
       .then(function(r){return r.json().then(function(j){return r.ok&&(j.success===true||j.success==='true')})})
       .then(function(ok){show(ok)}).catch(function(){show(false)});
   } else show(false);
