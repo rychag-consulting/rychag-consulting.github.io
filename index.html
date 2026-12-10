@@ -1314,6 +1314,7 @@ input[type=range]{width:100%;accent-color:var(--field);height:24px;margin:0}
 
     <div class="rv">
       <form class="form" id="leadForm" novalidate>
+        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
         <div id="prefill" class="prefill" hidden></div>
         <div class="row2">
           <div class="fld"><label for="fName">Имя и фамилия <i aria-hidden="true">*</i></label><input id="fName" name="name" autocomplete="name" required></div>
@@ -1386,9 +1387,9 @@ input[type=range]{width:100%;accent-color:var(--field);height:24px;margin:0}
 
 <script>
 /* ===== Настройки заявок =====
-   LEAD_ENDPOINT — URL, куда уходят заявки (serverless-функция, Formspree и т.п.).
-   Пока пусто — форма готовит письмо на LEAD_EMAIL и даёт скопировать текст. */
-var LEAD_ENDPOINT = '';
+   LEAD_ENDPOINT — куда уходят заявки. Сейчас FormSubmit: заявка приходит письмом на LEAD_EMAIL.
+   Если отправка не удалась — форма предлагает письмо (mailto), копирование текста и Telegram. */
+var LEAD_ENDPOINT = 'https://formsubmit.co/ajax/sergey.tokpaev@bk.ru';
 var LEAD_EMAIL = 'sergey.tokpaev@bk.ru';
 
 function $(s,r){return (r||document).querySelector(s)}
@@ -1638,17 +1639,25 @@ $('#leadForm').addEventListener('submit',function(e){
   var g=function(n){return f.elements.namedItem(n).value};
   var extra=$('#prefill').hidden?'':'\n'+$('#prefill').textContent+'\n';
   var text='Новая заявка с сайта\n——————————————\nИмя: '+g('name')+'\nДолжность: '+(g('role')||'—')+'\nКомпания: '+g('company')+'\nКонтакт: '+g('contact')+'\nВыручка: '+(g('revenue')||'—')+'\nПродукт: '+(g('product')||'не выбран')+'\nЗадача: '+(g('task')||'—')+'\n'+extra;
-  var payload=Object.fromEntries(new FormData(f));payload.diagnostic=summary();payload.program=cfgNames().join('; ');payload.page=location.href;
+  var payload={
+    'Имя':g('name'),'Должность':g('role')||'—','Компания':g('company'),'Контакт':g('contact'),
+    'Выручка':g('revenue')||'—','Продукт':g('product')||'не выбран','Задача':g('task')||'—',
+    'Диагностика':summary()||'—','Программа':cfgNames().join('; ')||'—','Страница':location.href,
+    _subject:'Заявка с сайта РЫЧАГ — '+g('company'),_template:'table',_captcha:'false'
+  };
+  if(g('_honey')){f.hidden=true;$('#done').hidden=false;$('#okAlt').hidden=true;return}
   $('#doneText').textContent=text;
   $('#mailBtn').href='mailto:'+LEAD_EMAIL+'?subject='+encodeURIComponent('Заявка с сайта — '+g('company'))+'&body='+encodeURIComponent(text);
   function show(sent){
     f.hidden=true;$('#done').hidden=false;$('#okAlt').hidden=sent;
-    if(!sent){$('#okTitle').textContent='Письмо подготовлено';$('#okText').textContent='Заявка ещё не отправлена. Нажмите «Отправить письмом» и отправьте её из почты, либо скопируйте текст и напишите нам в Telegram.';$('#doneText').classList.add('show')}
+    if(!sent){$('#okTitle').textContent='Заявка не ушла';$('#okText').textContent='Не получилось отправить заявку автоматически. Скопируйте текст и отправьте его на '+LEAD_EMAIL+' или в Telegram — либо нажмите «Отправить письмом», если у вас настроена почтовая программа.';$('#doneText').classList.add('show')}
     $('#done').scrollIntoView({behavior:'smooth',block:'center'});
   }
   if(LEAD_ENDPOINT){
     var btn=$('button[type=submit]',f);btn.textContent='Отправляем…';btn.disabled=true;
-    fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(function(r){show(r.ok)}).catch(function(){show(false)});
+    fetch(LEAD_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)})
+      .then(function(r){return r.json().then(function(j){return r.ok&&(j.success===true||j.success==='true')})})
+      .then(function(ok){show(ok)}).catch(function(){show(false)});
   } else show(false);
 });
 $('#copyBtn').addEventListener('click',function(){
